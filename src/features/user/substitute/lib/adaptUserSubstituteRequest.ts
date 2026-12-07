@@ -113,6 +113,12 @@ function resolveStatusView(rawStatus: string): SubstituteStatusView {
   return { uiStatus, statusLabel: statusLabelForApi(rawStatus, uiStatus) }
 }
 
+function resolveMyTargetStatus(
+  dto: Pick<ReceivedSubstituteRequestDto, 'myTargetStatus'>
+): string {
+  return normalizeSubstituteStatus(unwrapSubstituteEnum(dto.myTargetStatus))
+}
+
 /**
  * 받은 요청의 표시 상태를 본인 대상자 상태(`myTargetStatus`) 우선으로 정한다.
  * 본인 거절은 전체 status와 무관하게 거절함, 다른 사람이 먼저 수락한 요청은 서버 description을 수락됨에 쓰고,
@@ -121,9 +127,7 @@ function resolveStatusView(rawStatus: string): SubstituteStatusView {
 function resolveReceivedStatusView(
   dto: Pick<ReceivedSubstituteRequestDto, 'status' | 'myTargetStatus'>
 ): SubstituteStatusView {
-  const myTargetStatus = normalizeSubstituteStatus(
-    unwrapSubstituteEnum(dto.myTargetStatus)
-  )
+  const myTargetStatus = resolveMyTargetStatus(dto)
   if (myTargetStatus === 'REJECTED') {
     return {
       uiStatus: 'rejected',
@@ -139,13 +143,17 @@ function resolveReceivedStatusView(
   return resolveStatusView(unwrapSubstituteEnum(dto.status))
 }
 
-/** 받은 요청은 전체 status가 PENDING이고 본인도 아직 응답하지 않았을(uiStatus `pending`) 때만 수락·거절할 수 있다. */
+/**
+ * 받은 요청은 전체 status와 본인 대상자 상태가 모두 PENDING일 때만 수락·거절할 수 있다.
+ * `myTargetStatus`가 빈 문자열(응답에 없음)이면 전체 status만으로 판단한다.
+ */
 function canRespondToReceived(
   rawStatus: string,
-  uiStatus: SubstituteUiStatus
+  myTargetStatus: string
 ): boolean {
   return (
-    normalizeSubstituteStatus(rawStatus) === 'PENDING' && uiStatus === 'pending'
+    normalizeSubstituteStatus(rawStatus) === 'PENDING' &&
+    (myTargetStatus === '' || myTargetStatus === 'PENDING')
   )
 }
 
@@ -331,7 +339,7 @@ function adaptReceivedListItem(
     role: positionToRole(dto.schedule.position),
     uiStatus,
     statusLabel,
-    canRespond: canRespondToReceived(rawStatus, uiStatus),
+    canRespond: canRespondToReceived(rawStatus, resolveMyTargetStatus(dto)),
     imageUrl: dto.requester.profileImageUrl ?? null,
     rawStatus,
     dto,
@@ -406,8 +414,7 @@ function detailFromSchedulePerson(
       dto.requestReason?.trim() || '대타요청 사유가 작성 되어있는 곳입니다.',
     uiStatus,
     statusLabel,
-    canRespond:
-      direction === 'RECEIVED' && canRespondToReceived(rawStatus, uiStatus),
+    canRespond: false,
     canCancel:
       direction === 'SENT' && (upper === 'PENDING' || upper === 'ACCEPTED'),
     rawStatus,
@@ -426,6 +433,10 @@ export function adaptReceivedSubstituteDetail(
       resolveReceivedStatusView(dto)
     ),
     id: dto.id,
+    canRespond: canRespondToReceived(
+      unwrapSubstituteEnum(dto.status),
+      resolveMyTargetStatus(dto)
+    ),
   }
 }
 

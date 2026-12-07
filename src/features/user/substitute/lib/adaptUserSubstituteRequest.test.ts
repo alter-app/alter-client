@@ -367,6 +367,13 @@ describe('받은 요청의 본인 대상자 상태(myTargetStatus) 표시', () =
       canRespond: true,
     },
     {
+      name: '전체 PENDING이어도 본인 상태가 PENDING이 아니면 응답할 수 없다',
+      dto: receivedWith('PENDING', myTarget('CANCELLED')),
+      uiStatus: 'pending',
+      statusLabel: '확인중',
+      canRespond: false,
+    },
+    {
       name: '본인 수락(ACCEPTED)은 수락됨이다',
       dto: receivedWith('ACCEPTED', myTarget('ACCEPTED')),
       uiStatus: 'accepted',
