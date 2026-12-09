@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useWorkerCursorQuery } from '@/shared/hooks/useWorkerCursorQuery'
 import {
   getWorkspaceWorkers,
   adaptWorkerDto,
@@ -16,20 +16,21 @@ export function useWorkspaceWorkersViewModel(
     isFetchingNextPage,
     isPending,
     isError,
-  } = useInfiniteQuery({
+  } = useWorkerCursorQuery({
     queryKey: [...queryKeys.workspace.workers(workspaceId), { pageSize }],
     queryFn: ({ pageParam }) =>
       getWorkspaceWorkers(workspaceId, {
         pageSize,
-        cursor: pageParam as string | undefined,
+        cursor: pageParam,
       }),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: lastPage => lastPage.data.page.cursor ?? undefined,
     enabled: workspaceId > 0,
   })
 
-  const workers =
+  const allWorkers =
     data?.pages.flatMap(page => page.data.data.map(adaptWorkerDto)) ?? []
+  const workers = [
+    ...new Map(allWorkers.map(worker => [worker.id, worker])).values(),
+  ]
 
   const totalCount = data?.pages[0]?.data.page.totalCount ?? 0
 

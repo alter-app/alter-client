@@ -16,10 +16,7 @@ export async function getExchangeableWorkers(
     {
       params: {
         pageSize: params.pageSize,
-        ...(params.cursor != null &&
-          params.cursor !== '' && {
-            cursor: params.cursor,
-          }),
+        ...(params.cursor !== undefined && { cursor: params.cursor }),
       },
     }
   )

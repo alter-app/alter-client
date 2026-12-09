@@ -352,6 +352,22 @@ export function SubstituteRequestModalFlow({
                   )
                 })
               )}
+              {flow.hasMoreExchangeableWorkers && !flow.exchangeableError && (
+                <button
+                  type="button"
+                  className="w-full py-3 typography-body02-semibold text-main"
+                  disabled={flow.isFetchingExchangeableWorkers}
+                  onClick={() =>
+                    void flow.fetchMoreExchangeableWorkers({
+                      cancelRefetch: false,
+                    })
+                  }
+                >
+                  {flow.isFetchingExchangeableWorkers
+                    ? '불러오는 중...'
+                    : '더 보기'}
+                </button>
+              )}
             </div>
 
             <div className="px-5 pb-5 pt-4">
