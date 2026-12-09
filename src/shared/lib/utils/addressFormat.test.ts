@@ -17,4 +17,18 @@ describe('addressFormat', () => {
     )
     expect(formatJibunAddress({ jibunAddress: null })).toBe('')
   })
+  it('지번이 기본 주소와 같으면 지번 줄을 숨긴다', () => {
+    expect(
+      formatJibunAddress({
+        fullAddress: '서울특별시 강남구 역삼동 737',
+        jibunAddress: '서울특별시  강남구 역삼동 737',
+      })
+    ).toBe('')
+    expect(
+      formatJibunAddress({
+        fullAddress: '서울특별시 강남구 테헤란로 152',
+        jibunAddress: '서울특별시 강남구 역삼동 737',
+      })
+    ).toBe('서울특별시 강남구 역삼동 737')
+  })
 })

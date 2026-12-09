@@ -20,7 +20,12 @@ export function formatAddress(parts: AddressParts): string {
     .join(' ')
 }
 
-/** 지번 주소 — 값이 없으면 빈 문자열(호출부에서 줄 자체를 숨긴다) */
+/**
+ * 지번 주소 — 값이 없거나 기본 주소와 같으면 빈 문자열(호출부에서 줄 자체를 숨긴다).
+ * 도로명이 없는 위치는 기본 주소가 지번으로 저장되므로 같은 주소가 두 번 나오지 않게 한다.
+ */
 export function formatJibunAddress(parts: AddressParts): string {
-  return clean(parts.jibunAddress)
+  const jibun = clean(parts.jibunAddress)
+  const normalize = (v: string) => v.replace(/\s+/g, ' ')
+  return normalize(jibun) === normalize(clean(parts.fullAddress)) ? '' : jibun
 }
