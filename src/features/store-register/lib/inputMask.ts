@@ -22,7 +22,8 @@ export function maskContact(value: string): string {
     if (digits.length <= 5) return `${digits.slice(0, 2)}-${digits.slice(2)}`
     if (digits.length <= 9)
       return `${digits.slice(0, 2)}-${digits.slice(2, 5)}-${digits.slice(5)}`
-    return `${digits.slice(0, 2)}-${digits.slice(2, 6)}-${digits.slice(6, 10)}`
+    // 10자리를 넘어도 자르지 않는다 (규칙 밖이면 형식 오류로 안내)
+    return `${digits.slice(0, 2)}-${digits.slice(2, 6)}-${digits.slice(6)}`
   }
 
   // 휴대폰·일반 지역번호(3자리)

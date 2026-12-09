@@ -23,6 +23,10 @@ describe('contact', () => {
     expect(formatContactDisplay('010-1234-5678')).toBe('010-1234-5678')
     expect(formatContactDisplay(null)).toBe('')
   })
+  it('표시할 때 숫자를 잃지 않는다', () => {
+    const shown = formatContactDisplay('02123456789')
+    expect(toContactPayload(shown)).toBe('02123456789')
+  })
   it('contact 필드 오류만 뽑는다', () => {
     expect(
       pickFieldErrorMessage(

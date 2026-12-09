@@ -20,8 +20,10 @@ export function isValidContact(value: string): boolean {
 export function formatContactDisplay(value: string | null | undefined): string {
   if (!value) return ''
   const digits = toContactPayload(value)
-  // 규칙 밖 레거시 값은 가공하지 않고 그대로 보여 준다
-  return isValidContact(digits) ? maskContact(digits) : value
+  // 규칙 밖 레거시 값이나, 하이픈을 넣으며 숫자가 달라지는 값은 원문 그대로 보여 준다
+  if (!isValidContact(digits)) return value
+  const masked = maskContact(digits)
+  return toContactPayload(masked) === digits ? masked : value
 }
 
 /** 400 B001 의 data[] 에서 특정 필드 오류 메시지를 모아 반환 */
