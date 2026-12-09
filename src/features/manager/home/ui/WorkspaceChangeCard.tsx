@@ -31,7 +31,7 @@ export function WorkspaceChangeCard({
         </div>
 
         <div className="flex min-w-0 items-center gap-2 typography-body02-regular text-text-100">
-          <span className="whitespace-nowrap" title={formatAddress(workspace)}>
+          <span className="min-w-0 truncate" title={formatAddress(workspace)}>
             {formatAddress(workspace)}
           </span>
           <span
@@ -41,7 +41,7 @@ export function WorkspaceChangeCard({
             aria-hidden
           />
           <span
-            className="min-w-0 flex-1 truncate"
+            className="min-w-0 max-w-[40%] shrink-0 truncate"
             title={workspace.businessName}
           >
             {workspace.businessName}

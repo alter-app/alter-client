@@ -17,7 +17,7 @@ type Props = {
   isBusinessTypesError: boolean
   onRetryBusinessTypes: () => void
   contact: string
-  /** 서버 400 의 contact 필드 오류 */
+  /** 연락처 형식 오류 또는 서버 400 의 contact 필드 오류 */
   contactError?: string | null
   onBizNameChange: (v: string) => void
   onBrnChange: (v: string) => void
@@ -168,7 +168,7 @@ export function StoreBasicInfoFields({
           value={contact}
           onChange={e => onContactChange(e.target.value)}
           inputMode="numeric"
-          maxLength={13}
+          maxLength={14}
           autoComplete="tel"
           aria-invalid={contactError ? true : undefined}
         />

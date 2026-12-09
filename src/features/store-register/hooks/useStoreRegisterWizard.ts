@@ -90,6 +90,13 @@ export function useStoreRegisterWizard() {
     businessTypeValid &&
     isValidContact(contact)
 
+  // 서버 오류가 있으면 그 문구를, 없으면 입력 중 형식 오류를 입력란 아래에 보여 준다
+  const contactFieldError =
+    contactError ??
+    (contact.length > 0 && !isValidContact(contact)
+      ? CONTACT_FORMAT_MESSAGE
+      : null)
+
   // 위임장은 선택 — 증명원·신분증만 필수
   const certificateValid = !!certFile.file && !!identityFile.file
   // 같은 파일을 두 칸에 넣으면 서버가 거부하므로 미리 막는다
@@ -109,13 +116,9 @@ export function useStoreRegisterWizard() {
       !identityFile.file ||
       !infoValid ||
       !businessTypeId ||
-      !isValidWorkspaceLocation(location)
+      !isValidWorkspaceLocation(location) ||
+      duplicateFileError
     ) {
-      return
-    }
-
-    if (duplicateFileError) {
-      setSubmitError(duplicateFileError)
       return
     }
 
@@ -168,20 +171,9 @@ export function useStoreRegisterWizard() {
           province: location.province,
           district: location.district,
           town: location.town,
-          // 기존 서버의 지역 + address 조합과 중복되지 않도록 지번의 나머지만 유지합니다.
-          address: location.jibunAddress.startsWith(
-            [location.province, location.district, location.town]
-              .filter(Boolean)
-              .join(' ') + ' '
-          )
-            ? location.jibunAddress
-                .slice(
-                  [location.province, location.district, location.town]
-                    .filter(Boolean)
-                    .join(' ').length
-                )
-                .trim()
-            : location.jibunAddress,
+          // 서버는 address 를 그대로 fullAddress(기본 주소)로 저장하므로 전체 도로명 주소를 보낸다.
+          // 도로명이 없는 위치만 지번 주소로 대신한다.
+          address: location.roadAddress?.trim() || location.jibunAddress,
           roadAddress: location.roadAddress,
           jibunAddress: location.jibunAddress,
           detailAddress: detailAddress.trim(),
@@ -204,7 +196,7 @@ export function useStoreRegisterWizard() {
           : null
         if (fieldMessage) {
           // 연락처 입력란 오류로 보여 주려고 1단계로 되돌린다
-          setContactError(fieldMessage || CONTACT_FORMAT_MESSAGE)
+          setContactError(fieldMessage)
           setStep('info')
           return
         }
@@ -277,7 +269,7 @@ export function useStoreRegisterWizard() {
     infoValid,
     certificateValid,
     submitError,
-    contactError,
+    contactError: contactFieldError,
     duplicateFileError,
     isSubmitting,
     goInfo,

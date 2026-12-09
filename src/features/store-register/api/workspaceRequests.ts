@@ -63,7 +63,7 @@ export async function createWorkspaceRegistrationRequest(
   )
 }
 
-/** PATCH /{scope}/workspace-requests/{id}/cancel — PENDING/REVOKED 에서만 성공 */
+/** PATCH /{scope}/workspace-requests/{id}/cancel — PENDING 에서만 성공, 그 외(REVOKED 포함)는 409 */
 export async function cancelWorkspaceRequest(
   scope: AuthScope,
   workspaceRequestId: number

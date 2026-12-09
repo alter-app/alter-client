@@ -132,6 +132,11 @@ export function StoreRegisterPage() {
                 안내드려요.
               </span>
             </div>
+            {w.duplicateFileError ? (
+              <p className="typography-body02-regular text-error" role="alert">
+                {w.duplicateFileError}
+              </p>
+            ) : null}
             {w.submitError ? (
               <p className="typography-body02-regular text-error" role="alert">
                 {w.submitError}
@@ -169,7 +174,9 @@ export function StoreRegisterPage() {
         {w.step === 'certificate' ? (
           <div className="flex flex-col gap-2.5">
             <PrimaryCta
-              disabled={!w.certificateValid || w.isSubmitting}
+              disabled={
+                !w.certificateValid || !!w.duplicateFileError || w.isSubmitting
+              }
               onClick={() => w.submit()}
             >
               {w.isSubmitting ? (
