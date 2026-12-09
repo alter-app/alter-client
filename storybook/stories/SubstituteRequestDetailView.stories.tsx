@@ -12,6 +12,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { SubstituteRequestDetailView } from '../../src/pages/user/substitute-request/components/SubstituteRequestDetailView'
 import type { ReceivedSubstituteRequestDto } from '../../src/features/user/substitute/types'
 import axiosInstance from '../../src/shared/lib/axiosInstance'
+import { queryKeys } from '../../src/shared/lib/queryKeys'
 import { MobileLayoutWithDocbar } from '../../src/shared/ui/MobileLayoutWithDocbar'
 
 function received(
@@ -95,15 +96,33 @@ const meta = {
     onBack: () => {},
   },
   decorators: [
-    Story => (
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter initialEntries={['/user/substitute-request/1']}>
-          <MobileLayoutWithDocbar>
-            <Story />
-          </MobileLayoutWithDocbar>
-        </MemoryRouter>
-      </QueryClientProvider>
-    ),
+    (Story, { args }) => {
+      const client = new QueryClient({
+        defaultOptions: { queries: { staleTime: Infinity } },
+      })
+      const { id, schedule, workspace, requester, status, myTargetStatus } =
+        args.receivedFallback ?? received()
+      client.setQueryData(queryKeys.userSubstitute.receivedDetail(id), {
+        id,
+        schedule,
+        workspace,
+        requester,
+        status: typeof status === 'string' ? { value: status } : status,
+        myTargetStatus: myTargetStatus ?? { value: 'PENDING' },
+      })
+
+      return (
+        <QueryClientProvider client={client}>
+          <MemoryRouter
+            initialEntries={['/user/substitute-request/1?direction=received']}
+          >
+            <MobileLayoutWithDocbar>
+              <Story />
+            </MobileLayoutWithDocbar>
+          </MemoryRouter>
+        </QueryClientProvider>
+      )
+    },
   ],
 } satisfies Meta<typeof SubstituteRequestDetailView>
 

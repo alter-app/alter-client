@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   acceptUserSubstituteRequest,
   cancelUserSubstituteRequest,
+  fetchReceivedSubstituteRequestDetail,
   fetchSentSubstituteRequestDetail,
   rejectUserSubstituteRequest,
 } from '@/features/user/substitute/api/userSubstituteRequests'
@@ -17,12 +18,13 @@ import {
   getUserSubstituteActionErrorMessage,
   isUserSubstituteConflictError,
 } from '@/features/user/substitute/lib/substituteActionError'
-import { USER_SUBSTITUTE_RESPOND_REFETCH_QUERY_KEYS } from '@/features/user/substitute/lib/substituteRefetchQueryKeys'
 import type {
   ReceivedSubstituteRequestDto,
   SubstituteRequestDirection,
 } from '@/features/user/substitute/types'
+import { isApiError } from '@/shared/lib/getApiErrorInfo'
 import { getAxiosErrorMessage } from '@/shared/lib/getAxiosErrorMessage'
+import { invalidateUserSubstituteRequest } from '@/features/user/substitute/lib/invalidateUserSubstituteRequest'
 import { queryKeys } from '@/shared/lib/queryKeys'
 
 function requireRequestId(requestId: number | null): number {
@@ -60,22 +62,31 @@ export function useUserSubstituteRequestDetailViewModel(
     enabled: isSent && requestId != null && requestId > 0,
   })
 
-  const invalidateLists = async () => {
-    await Promise.all(
-      USER_SUBSTITUTE_RESPOND_REFETCH_QUERY_KEYS.map(queryKey =>
-        queryClient.invalidateQueries({ queryKey })
+  const receivedQuery = useQuery({
+    queryKey: queryKeys.userSubstitute.receivedDetail(requestId ?? 0),
+    queryFn: async ({ signal }) => {
+      const response = await fetchReceivedSubstituteRequestDetail(
+        requireRequestId(requestId),
+        signal
       )
+      return response.data
+    },
+    enabled: !isSent && isActionableRequestId(requestId),
+    retry: (failureCount, error) =>
+      !isApiError(error, 404, 'B019') && failureCount < 3,
+  })
+  const isNotFound = !isSent && isApiError(receivedQuery.error, 404, 'B019')
+
+  const invalidateRequest = () =>
+    invalidateUserSubstituteRequest(
+      queryClient,
+      direction,
+      requireRequestId(requestId)
     )
-    if (requestId != null) {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.userSubstitute.sentDetail(requestId),
-      })
-    }
-  }
 
   // 실패 안내는 mutation이 끝나야 보이므로 재조회를 기다리지 않는다(기다리면 그동안 '처리 중'에 머문다).
   const refetchAfterFailure = () => {
-    void invalidateLists()
+    void invalidateRequest()
   }
 
   const canMutate = isActionableRequestId(requestId)
@@ -83,7 +94,7 @@ export function useUserSubstituteRequestDetailViewModel(
   const acceptMutation = useMutation({
     mutationFn: () => acceptUserSubstituteRequest(requireRequestId(requestId)),
     onSuccess: async () => {
-      await invalidateLists()
+      await invalidateRequest()
       options?.onActionSuccess?.()
     },
     onError: refetchAfterFailure,
@@ -95,7 +106,7 @@ export function useUserSubstituteRequestDetailViewModel(
         targetRejectionReason,
       }),
     onSuccess: async () => {
-      await invalidateLists()
+      await invalidateRequest()
       options?.onActionSuccess?.()
     },
     onError: refetchAfterFailure,
@@ -104,33 +115,33 @@ export function useUserSubstituteRequestDetailViewModel(
   const cancelMutation = useMutation({
     mutationFn: () => cancelUserSubstituteRequest(requireRequestId(requestId)),
     onSuccess: async () => {
-      await invalidateLists()
+      await invalidateRequest()
       options?.onActionSuccess?.()
     },
   })
 
+  const receivedDetail = receivedQuery.data
+  const receivedFallback =
+    options?.receivedFallback?.id === requestId
+      ? options?.receivedFallback
+      : undefined
   const baseDetail = isSent
     ? sentDetail != null
       ? adaptSentSubstituteDetail(sentDetail)
       : null
-    : options?.receivedFallback != null
-      ? adaptReceivedSubstituteDetail(options.receivedFallback)
+    : receivedDetail != null && !isNotFound
+      ? adaptReceivedSubstituteDetail(
+          receivedDetail,
+          receivedFallback?.requestReason
+        )
       : null
-
+  const schedule = isSent ? sentDetail?.schedule : receivedDetail?.schedule
   const detail =
-    baseDetail != null
+    baseDetail != null && schedule != null
       ? {
           ...baseDetail,
-          startMinuteLabel: formatDetailMinutes(
-            isSent && sentDetail != null
-              ? sentDetail.schedule.startDateTime
-              : (options?.receivedFallback?.schedule.startDateTime ?? '')
-          ),
-          endMinuteLabel: formatDetailMinutes(
-            isSent && sentDetail != null
-              ? sentDetail.schedule.endDateTime
-              : (options?.receivedFallback?.schedule.endDateTime ?? '')
-          ),
+          startMinuteLabel: formatDetailMinutes(schedule.startDateTime),
+          endMinuteLabel: formatDetailMinutes(schedule.endDateTime),
         }
       : null
 
@@ -169,17 +180,18 @@ export function useUserSubstituteRequestDetailViewModel(
 
   return {
     detail,
-    isLoading: isSent && sentLoading,
+    isLoading: isSent ? sentLoading : receivedQuery.isPending,
+    isNotFound,
     isError:
       (isSent && sentError && sentDetail == null) ||
-      (!isSent && options?.receivedFallback == null),
+      (!isSent && receivedQuery.isError && detail == null),
     accept: () => {
-      if (!canMutate) return
+      if (!canMutate || !detail?.canRespond) return
       resetActionErrors()
       acceptMutation.mutate()
     },
     reject: (reason: string) => {
-      if (!canMutate) return
+      if (!canMutate || !detail?.canRespond) return
       resetActionErrors()
       rejectMutation.mutate(reason)
     },

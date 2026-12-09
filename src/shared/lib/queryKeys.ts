@@ -76,11 +76,14 @@ export const queryKeys = {
     }) => ['substitute', 'list', params] as const,
   },
   userSubstitute: {
+    lists: ['userSubstitute', 'list'] as const,
     list: (params: {
       direction: string
       pageSize: number
       statusFilter?: string
     }) => ['userSubstitute', 'list', params] as const,
+    receivedDetail: (requestId: number) =>
+      ['userSubstitute', 'receivedDetail', requestId] as const,
     sentDetail: (requestId: number) =>
       ['userSubstitute', 'sentDetail', requestId] as const,
   },

@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { ROUTES } from '@/shared/constants/routes'
 import { useAuthStore } from '@/shared/stores/useAuthStore'
 import { useNotifications } from '@/features/notification/hooks/useNotifications'
 import { useMarkNotificationRead } from '@/features/notification/hooks/useMarkNotificationRead'
@@ -8,6 +10,7 @@ import {
   type NotificationFilter,
 } from '@/features/notification/lib/notificationFilter'
 import type { NotificationItemProps } from '@/shared/ui/notification/NotificationItem'
+import { NOTIFICATION_TYPE } from '@/features/notification/types/notificationType'
 import type { NotificationDto } from '@/features/notification/types'
 
 function formatTimeAgo(createdAt: string): string {
@@ -32,6 +35,7 @@ function mapDto(dto: NotificationDto): Omit<NotificationItemProps, 'onDelete'> {
 }
 
 export function useNotificationViewModel() {
+  const navigate = useNavigate()
   const [selectedFilter, setSelectedFilter] = useState<NotificationFilter>(
     NOTIFICATION_FILTER.ALL
   )
@@ -65,9 +69,15 @@ export function useNotificationViewModel() {
           setReadIds(prev => new Set([...prev, dto.id]))
           markRead(dto.id ?? null)
         }
+        if (
+          scope === 'USER' &&
+          dto.type.value === NOTIFICATION_TYPE.SUBSTITUTE
+        ) {
+          navigate(`${ROUTES.USER.SUBSTITUTE_REQUEST}?direction=received`)
+        }
       },
     }))
-  }, [data, deletedIds, readIds, markRead])
+  }, [data, deletedIds, readIds, markRead, navigate, scope])
 
   const markAllRead = () => {
     const unreadIds =

@@ -20,7 +20,6 @@ import {
   USER_SUBSTITUTE_RESPOND_ERROR_FALLBACK,
   getUserSubstituteActionErrorMessage,
 } from '@/features/user/substitute/lib/substituteActionError'
-import { USER_SUBSTITUTE_RESPOND_REFETCH_QUERY_KEYS } from '@/features/user/substitute/lib/substituteRefetchQueryKeys'
 import type { UserSubstituteListStatusFilter } from '@/features/user/substitute'
 import { useWorkspacesViewModel } from '@/features/user'
 import { SubstituteCreateFab } from '@/pages/user/substitute-request/components/SubstituteCreateFab'
@@ -36,8 +35,10 @@ import { SubstituteRequestModalFlow } from '@/pages/user/workspace-detail/compon
 import { useNavbarNotificationProps } from '@/features/notification'
 import { ConfirmModal } from '@/shared/ui/common/ConfirmModal'
 import { Navbar } from '@/shared/ui/common/Navbar'
+import { showToast } from '@/shared/stores/useToastStore'
 import { Spinner } from '@/shared/ui/Spinner'
 import { ROUTES } from '@/shared/constants/routes'
+import { invalidateUserSubstituteRequest } from '@/features/user/substitute/lib/invalidateUserSubstituteRequest'
 
 type CreateFlowState = {
   workspaceId: number
@@ -91,10 +92,12 @@ export function SubstituteRequestPage() {
       ? parsedRequestId
       : null
 
-  const [directionTab, setDirectionTab] = useState<SubstituteDirectionTab>(
+  const [selectedTab, setDirectionTab] = useState<SubstituteDirectionTab>(
     () =>
       parseDirectionTab(
-        locationState?.directionTab ?? locationState?.direction
+        searchParams.get('direction') ??
+          locationState?.directionTab ??
+          locationState?.direction
       ) ?? 'sent'
   )
   const [sentStatusFilter, setSentStatusFilter] =
@@ -109,6 +112,8 @@ export function SubstituteRequestPage() {
 
   const { workspaces, isLoading: workspacesLoading } = useWorkspacesViewModel()
 
+  const directionTab =
+    parseDirectionTab(searchParams.get('direction')) ?? selectedTab
   const apiDirection = directionTab === 'sent' ? 'SENT' : 'RECEIVED'
   const statusFilter =
     directionTab === 'sent' ? sentStatusFilter : receivedStatusFilter
@@ -123,27 +128,27 @@ export function SubstituteRequestPage() {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useUserSubstituteRequestsViewModel(apiDirection, { statusFilter })
+  } = useUserSubstituteRequestsViewModel(
+    apiDirection,
+    { statusFilter },
+    detailRequestId == null
+  )
 
-  const invalidateLists = () =>
-    Promise.all(
-      USER_SUBSTITUTE_RESPOND_REFETCH_QUERY_KEYS.map(queryKey =>
-        queryClient.invalidateQueries({ queryKey })
-      )
-    )
+  const invalidateReceivedRequest = (requestId: number) =>
+    invalidateUserSubstituteRequest(queryClient, 'RECEIVED', requestId)
 
   const acceptMutation = useMutation({
     mutationFn: (requestId: number) => acceptUserSubstituteRequest(requestId),
-    onSuccess: invalidateLists,
+    onSuccess: (_, requestId) => invalidateReceivedRequest(requestId),
     // 실패 안내·닫기를 막지 않도록 실패 후 재조회는 기다리지 않는다.
-    onError: (error: unknown) => {
+    onError: (error: unknown, variables) => {
       setAcceptError(
         getUserSubstituteActionErrorMessage(
           error,
           USER_SUBSTITUTE_RESPOND_ERROR_FALLBACK
         )
       )
-      void invalidateLists()
+      void invalidateReceivedRequest(variables)
     },
   })
 
@@ -155,18 +160,18 @@ export function SubstituteRequestPage() {
       requestId: number
       targetRejectionReason: string
     }) => rejectUserSubstituteRequest(requestId, { targetRejectionReason }),
-    onSuccess: async () => {
-      await invalidateLists()
+    onSuccess: async (_, { requestId }) => {
+      await invalidateReceivedRequest(requestId)
       setRejectRequestId(null)
     },
-    onError: (error: unknown) => {
+    onError: (error: unknown, variables) => {
       setRejectError(
         getUserSubstituteActionErrorMessage(
           error,
           USER_SUBSTITUTE_RESPOND_ERROR_FALLBACK
         )
       )
-      void invalidateLists()
+      void invalidateReceivedRequest(variables.requestId)
     },
   })
 
@@ -278,13 +283,20 @@ export function SubstituteRequestPage() {
   if (detailRequestId != null && detailDirectionTab != null) {
     return (
       <SubstituteRequestDetailView
+        key={`${detailDirectionTab}-${detailRequestId}`}
         requestId={detailRequestId}
         directionTab={detailDirectionTab}
         receivedFallback={receivedFallback}
-        onBack={() =>
-          navigate(ROUTES.USER.SUBSTITUTE_REQUEST, {
-            state: { directionTab: detailDirectionTab },
+        onNotFound={() => {
+          showToast('요청을 찾을 수 없음', 'error')
+          navigate(`${ROUTES.USER.SUBSTITUTE_REQUEST}?direction=received`, {
+            replace: true,
           })
+        }}
+        onBack={() =>
+          navigate(
+            `${ROUTES.USER.SUBSTITUTE_REQUEST}?direction=${detailDirectionTab}`
+          )
         }
       />
     )
@@ -296,7 +308,12 @@ export function SubstituteRequestPage() {
         <Navbar showBorder={false} {...notificationProps} />
         <SubstituteRequestTabs
           activeTab={directionTab}
-          onTabChange={setDirectionTab}
+          onTabChange={tab => {
+            setDirectionTab(tab)
+            if (searchParams.has('direction')) {
+              navigate(ROUTES.USER.SUBSTITUTE_REQUEST, { replace: true })
+            }
+          }}
         />
       </div>
 

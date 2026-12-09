@@ -27,7 +27,8 @@ const PAGE_LIMIT = 20
 
 export function useUserSubstituteRequestsViewModel(
   direction: SubstituteRequestDirection,
-  filters: SubstituteListFilters = { statusFilter: 'all' }
+  filters: SubstituteListFilters = { statusFilter: 'all' },
+  enabled = true
 ) {
   const { statusFilter } = filters
   const apiStatuses = resolveApiStatuses(statusFilter)
@@ -62,6 +63,7 @@ export function useUserSubstituteRequestsViewModel(
         ? fetchReceivedSubstituteRequests(params)
         : fetchSentSubstituteRequests(params)
     },
+    enabled,
     initialPageParam: undefined as string | undefined,
     getNextPageParam: lastPage => lastPage?.data?.page?.cursor || undefined,
   })

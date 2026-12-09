@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import ChevronLeftIcon from '@/assets/icons/nav/chevron-left.svg'
 import type { SubstituteDirectionTab } from '@/pages/user/substitute-request/components/SubstituteRequestTabs'
@@ -17,6 +17,7 @@ interface SubstituteRequestDetailViewProps {
   directionTab: SubstituteDirectionTab
   receivedFallback?: ReceivedSubstituteRequestDto
   onBack: () => void
+  onNotFound?: () => void
 }
 
 function TimeField({
@@ -53,6 +54,7 @@ export function SubstituteRequestDetailView({
   directionTab,
   receivedFallback,
   onBack,
+  onNotFound,
 }: SubstituteRequestDetailViewProps) {
   const direction = directionTab === 'sent' ? 'SENT' : 'RECEIVED'
   const [rejectModalOpen, setRejectModalOpen] = useState(false)
@@ -61,6 +63,7 @@ export function SubstituteRequestDetailView({
     detail,
     isLoading,
     isError,
+    isNotFound,
     accept,
     reject,
     cancel,
@@ -75,6 +78,13 @@ export function SubstituteRequestDetailView({
     receivedFallback,
     onActionSuccess: onBack,
   })
+
+  const handledNotFound = useRef(false)
+  useEffect(() => {
+    if (!isNotFound || handledNotFound.current || !onNotFound) return
+    handledNotFound.current = true
+    onNotFound()
+  }, [isNotFound, onNotFound])
 
   const showFooter = detail?.canRespond || detail?.canCancel
   // fixed 오버레이는 레이아웃 컨테이너 폭을 상속하지 않아 같은 최대 폭을 직접 적용한다.
@@ -105,7 +115,9 @@ export function SubstituteRequestDetailView({
           ) : isError || detail == null ? (
             <div className="flex flex-1 items-center justify-center px-4">
               <p className="typography-body02-regular text-text-70">
-                상세 정보를 불러오지 못했습니다.
+                {isNotFound
+                  ? '요청을 찾을 수 없음'
+                  : '상세 정보를 불러오지 못했습니다.'}
               </p>
             </div>
           ) : (
@@ -155,16 +167,18 @@ export function SubstituteRequestDetailView({
                   </div>
                 </section>
 
-                <section className="mt-8">
-                  <h3 className="px-2 typography-headline03 text-text-100">
-                    대타요청 사유
-                  </h3>
-                  <div className="mt-3 rounded-2xl bg-bg-dark p-4">
-                    <p className="whitespace-pre-wrap break-words typography-body02-regular text-text-50 [overflow-wrap:anywhere]">
-                      {detail.reason}
-                    </p>
-                  </div>
-                </section>
+                {detail.reason != null && (
+                  <section className="mt-8">
+                    <h3 className="px-2 typography-headline03 text-text-100">
+                      대타요청 사유
+                    </h3>
+                    <div className="mt-3 rounded-2xl bg-bg-dark p-4">
+                      <p className="whitespace-pre-wrap break-words typography-body02-regular text-text-50 [overflow-wrap:anywhere]">
+                        {detail.reason}
+                      </p>
+                    </div>
+                  </section>
+                )}
 
                 {actionError ? (
                   <p className="mt-4 px-2 text-center typography-body02-regular text-error">
@@ -214,7 +228,11 @@ export function SubstituteRequestDetailView({
 
       {/* 성공하면 상세를 떠나고, 충돌이면 아래 확인 모달로 바뀌므로 그 전까지 거절 모달을 열어 둔다. */}
       <SubstituteRejectReasonModal
-        open={rejectModalOpen && conflictError == null}
+        open={
+          rejectModalOpen &&
+          conflictError == null &&
+          Boolean(detail?.canRespond)
+        }
         pending={isRejecting}
         submitError={rejectError}
         onClose={() => {
