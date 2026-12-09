@@ -41,7 +41,7 @@ export function AuthRouteGuard({ children }: AuthRouteGuardProps) {
       <Navigate
         to={ROUTES.AUTH.LOGIN}
         replace
-        state={{ from: location.pathname }}
+        state={{ from: location.pathname + location.search + location.hash }}
       />
     )
   }

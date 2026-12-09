@@ -1,6 +1,7 @@
 import axiosInstance from '@/shared/lib/axiosInstance'
 
 import type {
+  ReceivedSubstituteDetailApiResponse,
   ReceivedSubstituteListApiResponse,
   RejectSubstituteRequestBody,
   SentSubstituteDetailApiResponse,
@@ -36,6 +37,17 @@ export async function fetchReceivedSubstituteRequests(
   const response = await axiosInstance.get<ReceivedSubstituteListApiResponse>(
     '/app/users/me/substitute-requests/received',
     { params: listParams(params) }
+  )
+  return response.data
+}
+
+export async function fetchReceivedSubstituteRequestDetail(
+  requestId: number,
+  signal: AbortSignal
+): Promise<ReceivedSubstituteDetailApiResponse> {
+  const response = await axiosInstance.get<ReceivedSubstituteDetailApiResponse>(
+    `/app/users/me/substitute-requests/received/${requestId}`,
+    { signal }
   )
   return response.data
 }

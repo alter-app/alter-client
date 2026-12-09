@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type {
+  ReceivedSubstituteRequestDetailDto,
   ReceivedSubstituteRequestDto,
   SentSubstituteRequestDetailApiDto,
   SentSubstituteRequestDetailDto,
@@ -45,6 +46,20 @@ function received(
     requestType: 'SPECIFIC',
     status: 'PENDING',
     createdAt: '2026-04-01T00:00:00',
+  }
+}
+
+function receivedDetail(
+  profileImageUrl?: string
+): ReceivedSubstituteRequestDetailDto {
+  const { id, schedule, workspace, requester } = received(profileImageUrl)
+  return {
+    id,
+    schedule,
+    workspace,
+    requester,
+    status: { value: 'PENDING', description: '대기중' },
+    myTargetStatus: { value: 'PENDING', description: '대기중' },
   }
 }
 
@@ -109,7 +124,7 @@ describe('대타요청 프로필 이미지 데이터 흐름', () => {
 
   it('RECEIVED 상세는 요청자의 profileImageUrl을 imageUrl로 매핑한다', () => {
     const detail = adaptReceivedSubstituteDetail(
-      received('https://img/requester.png')
+      receivedDetail('https://img/requester.png')
     )
     expect(detail.imageUrl).toBe('https://img/requester.png')
   })
@@ -150,7 +165,7 @@ describe('대타요청 프로필 이미지 데이터 흐름', () => {
     expect(
       adaptUserSubstituteListItem(received(), 'RECEIVED').imageUrl
     ).toBeNull()
-    expect(adaptReceivedSubstituteDetail(received()).imageUrl).toBeNull()
+    expect(adaptReceivedSubstituteDetail(receivedDetail()).imageUrl).toBeNull()
     expect(
       adaptUserSubstituteListItem(sentList({ targets: [target()] }), 'SENT')
         .imageUrl
@@ -171,13 +186,30 @@ describe('대타요청 프로필 이미지 데이터 흐름', () => {
     expect(item.statusLabel).toBe('확인중')
   })
 
-  it('RECEIVED 상세는 enum 래퍼 status로 canRespond를 판단한다', () => {
-    const detail = adaptReceivedSubstituteDetail({
-      ...received(),
-      status: { value: 'PENDING', description: '대기중' },
+  it('RECEIVED 상세는 요청과 본인 상태가 모두 대기 중일 때만 응답할 수 있다', () => {
+    const pending = receivedDetail()
+    expect(adaptReceivedSubstituteDetail(pending).canRespond).toBe(true)
+
+    const rejected = adaptReceivedSubstituteDetail({
+      ...pending,
+      myTargetStatus: { value: 'REJECTED', description: '거절됨' },
     })
-    expect(detail.rawStatus).toBe('PENDING')
-    expect(detail.canRespond).toBe(true)
+    expect(rejected.canRespond).toBe(false)
+    expect(rejected.statusLabel).toBe('거절함')
+
+    const approved = adaptReceivedSubstituteDetail({
+      ...pending,
+      status: { value: 'APPROVED', description: '승인됨' },
+    })
+    expect(approved.canRespond).toBe(false)
+    expect(approved.statusLabel).toBe('승인됨')
+  })
+
+  it('RECEIVED 상세는 목록에서 전달된 사유만 표시한다', () => {
+    expect(adaptReceivedSubstituteDetail(receivedDetail()).reason).toBeNull()
+    expect(
+      adaptReceivedSubstituteDetail(receivedDetail(), ' 개인 사정 ').reason
+    ).toBe('개인 사정')
   })
 
   it('normalize는 API target의 profileImageUrl을 정규화 target으로 전달한다', () => {
@@ -323,14 +355,6 @@ describe('받은 요청의 본인 대상자 상태(myTargetStatus) 표시', () =
     return { value, description }
   }
 
-  // 받은 요청 상세는 목록 DTO를 그대로 재사용하므로 두 어댑터 결과가 같아야 한다.
-  function adaptBoth(dto: ReceivedSubstituteRequestDto) {
-    return {
-      item: adaptUserSubstituteListItem(dto, 'RECEIVED'),
-      detail: adaptReceivedSubstituteDetail(dto),
-    }
-  }
-
   it.each<{
     name: string
     dto: ReceivedSubstituteRequestDto
@@ -443,14 +467,21 @@ describe('받은 요청의 본인 대상자 상태(myTargetStatus) 표시', () =
       canRespond: false,
     },
   ])('$name', ({ dto, uiStatus, statusLabel, canRespond }) => {
-    const { item, detail } = adaptBoth(dto)
-
+    const item = adaptUserSubstituteListItem(dto, 'RECEIVED')
     expect(item.uiStatus).toBe(uiStatus)
     expect(item.statusLabel).toBe(statusLabel)
-    expect(detail.uiStatus).toBe(uiStatus)
-    expect(detail.statusLabel).toBe(statusLabel)
     expect(item.canRespond).toBe(canRespond)
-    expect(detail.canRespond).toBe(canRespond)
+
+    if (typeof dto.status !== 'string' && dto.myTargetStatus != null) {
+      const detail = adaptReceivedSubstituteDetail({
+        ...dto,
+        status: dto.status,
+        myTargetStatus: dto.myTargetStatus,
+      })
+      expect(detail.uiStatus).toBe(uiStatus)
+      expect(detail.statusLabel).toBe(statusLabel)
+      expect(detail.canRespond).toBe(canRespond)
+    }
   })
 
   it('보낸 요청 목록 항목은 PENDING이어도 응답할 수 없다', () => {
@@ -460,9 +491,14 @@ describe('받은 요청의 본인 대상자 상태(myTargetStatus) 표시', () =
   })
 
   it('목록 rawStatus는 본인 상태와 관계없이 전체 status를 유지한다', () => {
-    const { item, detail } = adaptBoth(
-      receivedWith('PENDING', myTarget('REJECTED'))
+    const item = adaptUserSubstituteListItem(
+      receivedWith('PENDING', myTarget('REJECTED')),
+      'RECEIVED'
     )
+    const detail = adaptReceivedSubstituteDetail({
+      ...receivedDetail(),
+      myTargetStatus: myTarget('REJECTED'),
+    })
     expect(item.rawStatus).toBe('PENDING')
     expect(detail.rawStatus).toBe('PENDING')
   })

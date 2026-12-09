@@ -4,6 +4,7 @@ import { ko } from 'date-fns/locale'
 import type { WorkerRole } from '@/shared/types/workerRole'
 
 import type {
+  ReceivedSubstituteRequestDetailDto,
   ReceivedSubstituteRequestDto,
   SentSubstituteRequestDetailApiDto,
   SentSubstituteRequestDetailDto,
@@ -422,7 +423,8 @@ function detailFromSchedulePerson(
 }
 
 export function adaptReceivedSubstituteDetail(
-  dto: ReceivedSubstituteRequestDto
+  dto: ReceivedSubstituteRequestDetailDto,
+  requestReason?: string | null
 ): UserSubstituteDetailViewModel {
   return {
     ...detailFromSchedulePerson(
@@ -433,10 +435,9 @@ export function adaptReceivedSubstituteDetail(
       resolveReceivedStatusView(dto)
     ),
     id: dto.id,
-    canRespond: canRespondToReceived(
-      unwrapSubstituteEnum(dto.status),
-      resolveMyTargetStatus(dto)
-    ),
+    reason: requestReason?.trim() || null,
+    canRespond:
+      dto.status.value === 'PENDING' && dto.myTargetStatus?.value === 'PENDING',
   }
 }
 
@@ -456,15 +457,4 @@ export function adaptSentSubstituteDetail(
     ),
     id: dto.id,
   }
-}
-
-/** @deprecated use adaptReceivedSubstituteDetail or adaptSentSubstituteDetail */
-export function adaptUserSubstituteDetail(
-  dto: ReceivedSubstituteRequestDto | SentSubstituteRequestDetailDto,
-  direction: SubstituteRequestDirection
-): UserSubstituteDetailViewModel {
-  if (direction === 'SENT') {
-    return adaptSentSubstituteDetail(dto as SentSubstituteRequestDetailDto)
-  }
-  return adaptReceivedSubstituteDetail(dto as ReceivedSubstituteRequestDto)
 }

@@ -124,6 +124,18 @@ export interface ReceivedSubstituteRequestDto {
   processedAt?: string | null
 }
 
+export interface ReceivedSubstituteRequestDetailDto {
+  id: number
+  status: SubstituteEnumValueDto<SubstituteRequestStatus>
+  myTargetStatus: SubstituteEnumValueDto<SubstituteRequestTargetStatus>
+  schedule: SubstituteScheduleDto
+  workspace: SubstituteWorkspaceDto
+  requester: SubstituteRequesterDto
+}
+
+export type ReceivedSubstituteDetailApiResponse =
+  CommonApiResponse<ReceivedSubstituteRequestDetailDto>
+
 export interface SentSubstituteRequestListItemDto {
   id: number
   schedule: SubstituteScheduleDto
@@ -242,7 +254,7 @@ export interface UserSubstituteDetailViewModel {
   totalHoursLabel: string
   startTimeLabel: string
   endTimeLabel: string
-  reason: string
+  reason: string | null
   uiStatus: SubstituteUiStatus
   statusLabel: string
   canRespond: boolean
