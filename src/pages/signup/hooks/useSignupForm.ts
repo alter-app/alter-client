@@ -1,3 +1,7 @@
+import {
+  isNicknameFormatValid,
+  NICKNAME_GUIDE_MESSAGE,
+} from '@/shared/lib/utils/nicknameValidation'
 import { useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getFreshFirebaseIdToken } from '@/shared/lib/firebase'
@@ -6,6 +10,7 @@ import {
   requestFreshKakaoAuthorizationCode,
 } from '@/shared/lib/socialLogin'
 import {
+  type AgreedTermsType,
   type SocialLoginRequest,
   checkNicknameDuplicate,
   createSignupSession,
@@ -56,6 +61,7 @@ export function useSignupForm(options?: UseSignupFormOptions) {
 
   // ─── 2단계 ────────────────────────────────────────────────────────────
   const [nickname, setNickname] = useState('')
+  const nicknameRevision = useRef(0)
   const [nicknameChecked, setNicknameChecked] = useState(false)
   const [nicknameCheckMessage, setNicknameCheckMessage] = useState('')
   const [isCheckingNickname, setIsCheckingNickname] = useState(false)
@@ -67,6 +73,10 @@ export function useSignupForm(options?: UseSignupFormOptions) {
 
   const [agreed, setAgreed] = useState(false)
   const [adAgreed, setAdAgreed] = useState(false)
+  /** Swagger 예시 기본값 — 가입 후 설정에서 변경 가능 */
+  const [notificationConsent, setNotificationConsent] = useState(true)
+  const [nightNotificationConsent, setNightNotificationConsent] =
+    useState(false)
 
   const [signupError, setSignupError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -92,23 +102,31 @@ export function useSignupForm(options?: UseSignupFormOptions) {
   }
 
   const handleNicknameChange = (value: string) => {
-    if (/^[ㄱ-ㅎㅏ-ㅣ가-힣a-zA-Z0-9]*$/.test(value)) {
-      setNickname(value)
-      setNicknameChecked(false)
-      setNicknameCheckMessage('')
-    }
+    nicknameRevision.current += 1
+    setNickname(value)
+    setNicknameChecked(false)
+    setNicknameCheckMessage(
+      value && !isNicknameFormatValid(value) ? NICKNAME_GUIDE_MESSAGE : ''
+    )
   }
 
   const handleNicknameCheck = async () => {
-    if (!nickname.trim()) return
+    if (!isNicknameFormatValid(nickname)) {
+      setNicknameChecked(false)
+      setNicknameCheckMessage(NICKNAME_GUIDE_MESSAGE)
+      return
+    }
+    const revision = nicknameRevision.current
     try {
       setIsCheckingNickname(true)
       const ok = await checkNicknameDuplicate(nickname)
+      if (revision !== nicknameRevision.current) return
       setNicknameChecked(ok)
       setNicknameCheckMessage(
         ok ? '사용 가능한 닉네임입니다!' : '이미 사용 중인 닉네임입니다.'
       )
     } catch (err) {
+      if (revision !== nicknameRevision.current) return
       const e = err as { message?: string }
       setNicknameChecked(false)
       setNicknameCheckMessage(
@@ -146,6 +164,23 @@ export function useSignupForm(options?: UseSignupFormOptions) {
     }
   }
 
+  /**
+   * UI 체크박스 → 서버 agreedTermsTypes
+   * - (필수) 이용약관·개인정보 → SERVICE, PRIVACY
+   * - (선택) 광고성 정보 → MARKETING
+   */
+  const buildAgreedTermsTypes = (): AgreedTermsType[] => {
+    const types: AgreedTermsType[] = ['SERVICE', 'PRIVACY']
+    if (adAgreed) types.push('MARKETING')
+    return types
+  }
+
+  /** 전체 알림을 끄면 야간 알림도 함께 끕니다 */
+  const handleNotificationConsentChange = (checked: boolean) => {
+    setNotificationConsent(checked)
+    if (!checked) setNightNotificationConsent(false)
+  }
+
   // ─── 제출 ─────────────────────────────────────────────────────────────
 
   const handleSubmit = async ({
@@ -155,6 +190,14 @@ export function useSignupForm(options?: UseSignupFormOptions) {
   }: SubmitParams) => {
     try {
       setSignupError('')
+      if (!isNicknameFormatValid(nickname) || !nicknameChecked) {
+        setNicknameCheckMessage(
+          !isNicknameFormatValid(nickname)
+            ? NICKNAME_GUIDE_MESSAGE
+            : '닉네임 중복 확인을 해주세요.'
+        )
+        return
+      }
       setBirthError('')
       setIsSubmitting(true)
 
@@ -183,6 +226,14 @@ export function useSignupForm(options?: UseSignupFormOptions) {
         }
         signupSessionId = await createSignupSession(contact, tokenForSession)
         signupSessionCacheRef.current = { contact, signupSessionId }
+      }
+
+      const consentFields = {
+        notificationConsent,
+        nightNotificationConsent: notificationConsent
+          ? nightNotificationConsent
+          : false,
+        agreedTermsTypes: buildAgreedTermsTypes(),
       }
 
       if (isSocialSignup && socialLoginData) {
@@ -223,9 +274,10 @@ export function useSignupForm(options?: UseSignupFormOptions) {
               : {}),
             platformType: socialLoginData.platformType,
             name: name.trim(),
-            nickname: nickname.trim(),
+            nickname,
             gender: getGenderCode(gender),
             birthday,
+            ...consentFields,
           },
           setAuth,
           navigate
@@ -239,10 +291,11 @@ export function useSignupForm(options?: UseSignupFormOptions) {
           ...(emailSessionId ? { emailSessionId } : {}),
           password,
           name: name.trim(),
-          nickname: nickname.trim(),
+          nickname,
           gender: getGenderCode(gender),
           birthday,
           contact: normalizePhone(phone),
+          ...consentFields,
         },
         setAuth,
         navigate
@@ -273,9 +326,10 @@ export function useSignupForm(options?: UseSignupFormOptions) {
   /** 이메일은 선택 항목: 입력하지 않았거나 인증 완료 시 통과 (소셜 가입 시 이메일·비밀번호 불필요) */
   const isStep2Valid = (emailValue: string, emailVerified: boolean) => {
     if (isSocialSignup) {
-      return nicknameChecked && agreed
+      return isNicknameFormatValid(nickname) && nicknameChecked && agreed
     }
     return (
+      isNicknameFormatValid(nickname) &&
       nicknameChecked &&
       (!emailValue.trim() || emailVerified) &&
       agreed &&
@@ -315,6 +369,10 @@ export function useSignupForm(options?: UseSignupFormOptions) {
     setAgreed,
     adAgreed,
     setAdAgreed,
+    notificationConsent,
+    handleNotificationConsentChange,
+    nightNotificationConsent,
+    setNightNotificationConsent,
 
     signupError,
     isSubmitting,
