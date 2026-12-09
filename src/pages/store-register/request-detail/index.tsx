@@ -20,7 +20,8 @@ export function StoreRegisterRequestDetailPage() {
   const detail = vm.detail
   const statusValue = detail?.status.value
   const isCanceled = statusValue === 'CANCELLED'
-  const canCancel = statusValue === 'PENDING' || statusValue === 'REVOKED'
+  // 서버는 PENDING 에서만 취소를 허용한다 (REVOKED 는 409)
+  const canCancel = statusValue === 'PENDING'
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-bg-light">

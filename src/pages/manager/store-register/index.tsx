@@ -89,6 +89,7 @@ export function StoreRegisterPage() {
               isBusinessTypesError={w.isBusinessTypesError}
               onRetryBusinessTypes={() => void w.refetchBusinessTypes()}
               contact={w.contact}
+              contactError={w.contactError}
               onBizNameChange={w.setBizName}
               onBrnChange={w.setBrn}
               onBusinessTypeIdChange={w.setBusinessTypeId}
@@ -110,12 +111,12 @@ export function StoreRegisterPage() {
             <CertificateUploader
               certificate={w.certFile}
               headline="사업자등록증명원"
-              hint="7일 이내 발급본, JPG·PNG·PDF 10MB 이하"
+              hint="7일 이내 발급본, JPG·PNG·PDF 20MB 이하"
             />
             <CertificateUploader
               certificate={w.identityFile}
               headline="대표자 신분증"
-              hint="JPG·PNG 5MB 이하, 모바일 신분증 불가"
+              hint="JPG·PNG·PDF 20MB 이하, 모바일 신분증 불가"
               icon={<IdCardIcon className="size-5" />}
             />
             <CertificateUploader
@@ -131,6 +132,11 @@ export function StoreRegisterPage() {
                 안내드려요.
               </span>
             </div>
+            {w.duplicateFileError ? (
+              <p className="typography-body02-regular text-error" role="alert">
+                {w.duplicateFileError}
+              </p>
+            ) : null}
             {w.submitError ? (
               <p className="typography-body02-regular text-error" role="alert">
                 {w.submitError}
@@ -168,7 +174,9 @@ export function StoreRegisterPage() {
         {w.step === 'certificate' ? (
           <div className="flex flex-col gap-2.5">
             <PrimaryCta
-              disabled={!w.certificateValid || w.isSubmitting}
+              disabled={
+                !w.certificateValid || !!w.duplicateFileError || w.isSubmitting
+              }
               onClick={() => w.submit()}
             >
               {w.isSubmitting ? (
